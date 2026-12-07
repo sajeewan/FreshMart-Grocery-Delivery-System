@@ -1,0 +1,28 @@
+# NetBeans build output
+/build/
+/dist/
+/nbbuild/
+/nbdist/
+
+# NetBeans private user settings
+/nbproject/private/
+
+# Compiled files
+*.class
+
+# Logs and temp
+*.log
+*.tmp
+*.bak
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / editor
+.idea/
+*.iml
+.vscode/
+*.swp
