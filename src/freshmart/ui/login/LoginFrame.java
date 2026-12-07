@@ -6,6 +6,8 @@ import freshmart.service.AuthService;
 import freshmart.ui.admin.AdminDashboard;
 import freshmart.ui.common.UIConstants;
 import freshmart.ui.components.HeaderPanel;
+import freshmart.ui.customer.CustomerDashboard;
+import freshmart.ui.register.RegisterFrame;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
@@ -50,7 +52,7 @@ public class LoginFrame extends JFrame {
 
         JPanel formPanel = new JPanel(new GridBagLayout());
         formPanel.setBackground(UIConstants.WHITE_COLOR);
-        formPanel.setPreferredSize(new Dimension(420, 340));
+        formPanel.setPreferredSize(new Dimension(420, 400));
         formPanel.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(UIConstants.BORDER_COLOR),
                 new EmptyBorder(28, 40, 28, 40)
@@ -119,14 +121,34 @@ public class LoginFrame extends JFrame {
         loginButton.setBorder(new EmptyBorder(10, 16, 10, 16));
         loginButton.addActionListener(e -> handleLogin());
         gbc.gridy = 6;
-        gbc.insets = new Insets(0, 0, 0, 0);
+        gbc.insets = new Insets(0, 0, 10, 0);
         formPanel.add(loginButton, gbc);
+
+        JButton registerButton = new JButton("Create Customer Account");
+        registerButton.setFont(UIConstants.SUBTITLE_FONT);
+        registerButton.setBackground(UIConstants.WHITE_COLOR);
+        registerButton.setForeground(UIConstants.PRIMARY_COLOR);
+        registerButton.setFocusPainted(false);
+        registerButton.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UIConstants.PRIMARY_COLOR),
+                new EmptyBorder(8, 16, 8, 16)
+        ));
+        registerButton.addActionListener(e -> openRegister());
+        gbc.gridy = 7;
+        gbc.insets = new Insets(0, 0, 0, 0);
+        formPanel.add(registerButton, gbc);
 
         centerPanel.add(formPanel);
         mainPanel.add(centerPanel, BorderLayout.CENTER);
         setContentPane(mainPanel);
 
         getRootPane().setDefaultButton(loginButton);
+    }
+
+    private void openRegister() {
+        RegisterFrame registerFrame = new RegisterFrame();
+        registerFrame.setVisible(true);
+        dispose();
     }
 
     private void handleLogin() {
@@ -153,12 +175,11 @@ public class LoginFrame extends JFrame {
                 return;
             }
 
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Customer dashboard will be added in a later step.",
-                    "Not Ready Yet",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
+            if (user.getRole() == UserRole.CUSTOMER) {
+                CustomerDashboard dashboard = new CustomerDashboard(user);
+                dashboard.setVisible(true);
+                dispose();
+            }
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(
                     this,
