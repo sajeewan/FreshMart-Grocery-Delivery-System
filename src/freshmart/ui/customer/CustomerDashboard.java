@@ -7,19 +7,18 @@ import freshmart.ui.login.LoginFrame;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridBagLayout;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 
 
 public class CustomerDashboard extends JFrame {
 
     private final User loggedInCustomer;
+    private final ProductBrowsePanel browsePanel = new ProductBrowsePanel();
 
     public CustomerDashboard(User loggedInCustomer) {
         this.loggedInCustomer = loggedInCustomer;
@@ -35,11 +34,11 @@ public class CustomerDashboard extends JFrame {
     private void initializeUI() {
         JPanel mainPanel = new JPanel(new BorderLayout());
         mainPanel.setBackground(UIConstants.BACKGROUND_COLOR);
-        mainPanel.add(new HeaderPanel("Customer Dashboard"), BorderLayout.NORTH);
+        mainPanel.add(new HeaderPanel("Shop FreshMart"), BorderLayout.NORTH);
 
-        JPanel contentPanel = new JPanel(new BorderLayout(0, 15));
+        JPanel contentPanel = new JPanel(new BorderLayout(0, 12));
         contentPanel.setBackground(UIConstants.BACKGROUND_COLOR);
-        contentPanel.setBorder(new EmptyBorder(20, 20, 20, 20));
+        contentPanel.setBorder(new EmptyBorder(16, 20, 20, 20));
 
         JPanel titleRow = new JPanel(new BorderLayout());
         titleRow.setOpaque(false);
@@ -66,37 +65,8 @@ public class CustomerDashboard extends JFrame {
         titleRow.add(logoutPanel, BorderLayout.EAST);
 
         contentPanel.add(titleRow, BorderLayout.NORTH);
+        contentPanel.add(browsePanel, BorderLayout.CENTER);
 
-        JPanel centerPanel = new JPanel(new GridBagLayout());
-        centerPanel.setOpaque(false);
-
-        JPanel emptyCard = new JPanel(new BorderLayout(0, 10));
-        emptyCard.setBackground(UIConstants.WHITE_COLOR);
-        emptyCard.setPreferredSize(new Dimension(520, 220));
-        emptyCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UIConstants.BORDER_COLOR),
-                new EmptyBorder(40, 40, 40, 40)
-        ));
-
-        JLabel titleLabel = new JLabel("Customer Dashboard", SwingConstants.CENTER);
-        titleLabel.setFont(UIConstants.HEADING_FONT);
-        titleLabel.setForeground(UIConstants.PRIMARY_COLOR);
-
-        JLabel messageLabel = new JLabel(
-                "<html><div style='text-align:center;'>"
-                        + "This dashboard is empty for now.<br>"
-                        + "Next step: browse products and place orders here."
-                        + "</div></html>",
-                SwingConstants.CENTER
-        );
-        messageLabel.setFont(UIConstants.SUBTITLE_FONT);
-        messageLabel.setForeground(UIConstants.TEXT_COLOR);
-
-        emptyCard.add(titleLabel, BorderLayout.NORTH);
-        emptyCard.add(messageLabel, BorderLayout.CENTER);
-        centerPanel.add(emptyCard);
-
-        contentPanel.add(centerPanel, BorderLayout.CENTER);
         mainPanel.add(contentPanel, BorderLayout.CENTER);
         setContentPane(mainPanel);
     }
