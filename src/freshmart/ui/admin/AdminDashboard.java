@@ -22,10 +22,14 @@ public class AdminDashboard extends JFrame {
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel cardPanel = new JPanel(cardLayout);
     private final ProductManagementPanel productPanel;
+    private final CustomerManagementPanel customerPanel;
+    private final CategoryListPanel categoryPanel;
 
     public AdminDashboard(User loggedInAdmin) {
         this.loggedInAdmin = loggedInAdmin;
         this.productPanel = new ProductManagementPanel(this);
+        this.customerPanel = new CustomerManagementPanel(this);
+        this.categoryPanel = new CategoryListPanel();
 
         setTitle("FreshMart - Admin Dashboard");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -44,6 +48,14 @@ public class AdminDashboard extends JFrame {
         sidebar.addMenuItem("Products", unused -> {
             productPanel.loadProducts();
             cardLayout.show(cardPanel, "PRODUCTS");
+        });
+        sidebar.addMenuItem("Categories", unused -> {
+            categoryPanel.loadCategories();
+            cardLayout.show(cardPanel, "CATEGORIES");
+        });
+        sidebar.addMenuItem("Customers", unused -> {
+            customerPanel.loadCustomers();
+            cardLayout.show(cardPanel, "CUSTOMERS");
         });
         mainPanel.add(sidebar, BorderLayout.WEST);
 
@@ -79,6 +91,8 @@ public class AdminDashboard extends JFrame {
 
         cardPanel.setOpaque(false);
         cardPanel.add(productPanel, "PRODUCTS");
+        cardPanel.add(categoryPanel, "CATEGORIES");
+        cardPanel.add(customerPanel, "CUSTOMERS");
         contentPanel.add(cardPanel, BorderLayout.CENTER);
 
         mainPanel.add(contentPanel, BorderLayout.CENTER);
