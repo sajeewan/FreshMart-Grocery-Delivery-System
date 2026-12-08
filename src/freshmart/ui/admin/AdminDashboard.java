@@ -3,25 +3,29 @@ package freshmart.ui.admin;
 import freshmart.model.User;
 import freshmart.ui.common.UIConstants;
 import freshmart.ui.components.HeaderPanel;
+import freshmart.ui.components.SidebarPanel;
 import freshmart.ui.login.LoginFrame;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.GridBagLayout;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 
 public class AdminDashboard extends JFrame {
 
     private final User loggedInAdmin;
+    private final CardLayout cardLayout = new CardLayout();
+    private final JPanel cardPanel = new JPanel(cardLayout);
+    private final ProductManagementPanel productPanel;
 
     public AdminDashboard(User loggedInAdmin) {
         this.loggedInAdmin = loggedInAdmin;
+        this.productPanel = new ProductManagementPanel(this);
 
         setTitle("FreshMart - Admin Dashboard");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -35,6 +39,13 @@ public class AdminDashboard extends JFrame {
         JPanel mainPanel = new JPanel(new BorderLayout());
         mainPanel.setBackground(UIConstants.BACKGROUND_COLOR);
         mainPanel.add(new HeaderPanel("Admin Dashboard"), BorderLayout.NORTH);
+
+        SidebarPanel sidebar = new SidebarPanel();
+        sidebar.addMenuItem("Products", unused -> {
+            productPanel.loadProducts();
+            cardLayout.show(cardPanel, "PRODUCTS");
+        });
+        mainPanel.add(sidebar, BorderLayout.WEST);
 
         JPanel contentPanel = new JPanel(new BorderLayout(0, 15));
         contentPanel.setBackground(UIConstants.BACKGROUND_COLOR);
@@ -66,38 +77,14 @@ public class AdminDashboard extends JFrame {
 
         contentPanel.add(titleRow, BorderLayout.NORTH);
 
-        JPanel centerPanel = new JPanel(new GridBagLayout());
-        centerPanel.setOpaque(false);
+        cardPanel.setOpaque(false);
+        cardPanel.add(productPanel, "PRODUCTS");
+        contentPanel.add(cardPanel, BorderLayout.CENTER);
 
-        JPanel emptyCard = new JPanel(new BorderLayout(0, 10));
-        emptyCard.setBackground(UIConstants.WHITE_COLOR);
-        emptyCard.setPreferredSize(new Dimension(520, 220));
-        emptyCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UIConstants.BORDER_COLOR),
-                new EmptyBorder(40, 40, 40, 40)
-        ));
-
-        JLabel titleLabel = new JLabel("Admin Dashboard", SwingConstants.CENTER);
-        titleLabel.setFont(UIConstants.HEADING_FONT);
-        titleLabel.setForeground(UIConstants.PRIMARY_COLOR);
-
-        JLabel messageLabel = new JLabel(
-                "<html><div style='text-align:center;'>"
-                        + "This dashboard is empty for now.<br>"
-                        + "Next step: add Product Management here."
-                        + "</div></html>",
-                SwingConstants.CENTER
-        );
-        messageLabel.setFont(UIConstants.SUBTITLE_FONT);
-        messageLabel.setForeground(UIConstants.TEXT_COLOR);
-
-        emptyCard.add(titleLabel, BorderLayout.NORTH);
-        emptyCard.add(messageLabel, BorderLayout.CENTER);
-        centerPanel.add(emptyCard);
-
-        contentPanel.add(centerPanel, BorderLayout.CENTER);
         mainPanel.add(contentPanel, BorderLayout.CENTER);
         setContentPane(mainPanel);
+
+        cardLayout.show(cardPanel, "PRODUCTS");
     }
 
     private void logout() {
