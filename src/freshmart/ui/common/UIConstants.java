@@ -25,4 +25,8 @@ public final class UIConstants {
     public static final int WINDOW_WIDTH = 900;
     public static final int WINDOW_HEIGHT = 550;
     public static final int HEADER_HEIGHT = 110;
+    public static final int SIDEBAR_WIDTH = 220;
+
+    
+    public static final int LOW_STOCK_THRESHOLD = 10;
 }
