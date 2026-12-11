@@ -117,6 +117,47 @@ public class ProductRepository {
         }
     }
 
+    public Product findById(int productId) throws SQLException {
+        String sql = """
+                SELECT p.product_id, p.category_id, c.category_name,
+                       p.product_name, p.unit_price, p.stock_quantity, p.stock_status
+                FROM products p
+                INNER JOIN categories c ON c.category_id = p.category_id
+                WHERE p.product_id = ?
+                """;
+
+        try (Connection connection = DBConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, productId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return null;
+                }
+                return mapProduct(resultSet);
+            }
+        }
+    }
+
+    public void updateStock(
+            Connection connection,
+            int productId,
+            int stockQuantity,
+            StockStatus stockStatus
+    ) throws SQLException {
+        String sql = """
+                UPDATE products
+                SET stock_quantity = ?, stock_status = ?
+                WHERE product_id = ?
+                """;
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, stockQuantity);
+            statement.setString(2, stockStatus.name());
+            statement.setInt(3, productId);
+            statement.executeUpdate();
+        }
+    }
+
     private Product mapProduct(ResultSet resultSet) throws SQLException {
         Product product = new Product();
         product.setProductId(resultSet.getInt("product_id"));
