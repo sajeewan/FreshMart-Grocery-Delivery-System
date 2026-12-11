@@ -1,5 +1,6 @@
 package freshmart.ui.customer;
 
+import freshmart.model.BuyNowSelection;
 import freshmart.model.Category;
 import freshmart.model.Product;
 import freshmart.patterns.strategy.PricingStrategy;
@@ -13,6 +14,7 @@ import java.awt.GridLayout;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -28,6 +30,8 @@ import javax.swing.border.EmptyBorder;
 public class ProductBrowsePanel extends JPanel {
 
     private final ProductService productService = new ProductService();
+    private final BuyNowSelection selection;
+    private final Consumer<BuyNowSelection> onBuyNow;
 
     private final JTextField searchField = new JTextField();
     private final JPanel categoryButtonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
@@ -39,7 +43,10 @@ public class ProductBrowsePanel extends JPanel {
 
     private Integer selectedCategoryId = null;
 
-    public ProductBrowsePanel() {
+    public ProductBrowsePanel(BuyNowSelection selection, Consumer<BuyNowSelection> onBuyNow) {
+        this.selection = selection;
+        this.onBuyNow = onBuyNow;
+
         setLayout(new BorderLayout(0, 12));
         setOpaque(false);
 
@@ -234,7 +241,7 @@ public class ProductBrowsePanel extends JPanel {
                 gridPanel.setLayout(new GridLayout(0, columns, 16, 16));
 
                 for (Product product : products) {
-                    gridPanel.add(new ProductTilePanel(product));
+                    gridPanel.add(new ProductTilePanel(product, selection, onBuyNow));
                 }
 
                 int remainder = products.size() % columns;
