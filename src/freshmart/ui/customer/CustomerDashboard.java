@@ -77,7 +77,7 @@ public class CustomerDashboard extends JFrame {
         titleRow.add(logoutPanel, BorderLayout.EAST);
 
         browsePanel = new ProductBrowsePanel(buyNowSelection, this::openCheckout);
-        checkoutPanel = new CheckoutPanel(buyNowSelection, this::showShop);
+        checkoutPanel = new CheckoutPanel(loggedInCustomer, buyNowSelection, this::showShop);
 
         cardPanel.setOpaque(false);
         cardPanel.add(browsePanel, CARD_SHOP);
