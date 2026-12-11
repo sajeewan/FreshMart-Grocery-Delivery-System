@@ -1,6 +1,7 @@
 package freshmart.ui.customer;
 
 import freshmart.enums.StockStatus;
+import freshmart.model.BuyNowSelection;
 import freshmart.model.Product;
 import freshmart.ui.common.UIConstants;
 import java.awt.BorderLayout;
@@ -8,6 +9,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -16,10 +18,19 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 
-
 public class ProductTilePanel extends JPanel {
 
-    public ProductTilePanel(Product product) {
+    private final BuyNowSelection selection;
+    private final Consumer<BuyNowSelection> onBuyNow;
+
+    public ProductTilePanel(
+            Product product,
+            BuyNowSelection selection,
+            Consumer<BuyNowSelection> onBuyNow
+    ) {
+        this.selection = selection;
+        this.onBuyNow = onBuyNow;
+
         setLayout(new BorderLayout(0, 10));
         setBackground(UIConstants.WHITE_COLOR);
         setPreferredSize(new Dimension(220, 250));
@@ -86,15 +97,35 @@ public class ProductTilePanel extends JPanel {
     }
 
     private void onBuyClicked(Product product) {
-        JOptionPane.showMessageDialog(
+        String input = JOptionPane.showInputDialog(
                 this,
-                "\"" + product.getProductName() + "\" selected.\n\n"
-                        + "Order and payment will be added next using:\n"
-                        + "• Builder (build order)\n"
-                        + "• Decorator (calculate bill)\n"
-                        + "• State / Observer (status updates)",
-                "Buy - Coming Next",
-                JOptionPane.INFORMATION_MESSAGE
+                "Quantity for \"" + product.getProductName() + "\":",
+                "1"
         );
+        if (input == null) {
+            return;
+        }
+
+        try {
+            int quantity = Integer.parseInt(input.trim());
+            if (quantity <= 0) {
+                JOptionPane.showMessageDialog(this, "Quantity must be greater than 0.");
+                return;
+            }
+            if (quantity > product.getStockQuantity()) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Only " + product.getStockQuantity() + " units available."
+                );
+                return;
+            }
+
+            selection.set(product, quantity);
+            if (onBuyNow != null) {
+                onBuyNow.accept(selection);
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Enter a valid whole number.");
+        }
     }
 }

@@ -1,7 +1,8 @@
-CREATE DATABASE IF NOT EXISTS freshmart_db;
+DROP DATABASE IF EXISTS freshmart_db;
+CREATE DATABASE freshmart_db;
 USE freshmart_db;
 
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE users (
     user_id INT AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
     email VARCHAR(120) NOT NULL UNIQUE,
@@ -13,7 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS categories (
+CREATE TABLE categories (
     category_id INT AUTO_INCREMENT PRIMARY KEY,
     category_name VARCHAR(100) NOT NULL UNIQUE,
     delivery_fee DECIMAL(10,2) NOT NULL,
@@ -22,7 +23,7 @@ CREATE TABLE IF NOT EXISTS categories (
     tax_rate DECIMAL(5,2) NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS products (
+CREATE TABLE products (
     product_id INT AUTO_INCREMENT PRIMARY KEY,
     category_id INT NOT NULL,
     product_name VARCHAR(120) NOT NULL,
@@ -37,7 +38,7 @@ CREATE TABLE IF NOT EXISTS products (
         REFERENCES categories(category_id)
 );
 
-CREATE TABLE IF NOT EXISTS orders (
+CREATE TABLE orders (
     order_id INT AUTO_INCREMENT PRIMARY KEY,
     customer_id INT NOT NULL,
     delivery_date DATE NOT NULL,
@@ -53,12 +54,13 @@ CREATE TABLE IF NOT EXISTS orders (
     delivery_fee DECIMAL(10,2) NOT NULL,
     tax_amount DECIMAL(10,2) NOT NULL,
     final_amount DECIMAL(10,2) NOT NULL,
+    payment_status ENUM('UNPAID', 'PAID') NOT NULL DEFAULT 'UNPAID',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id)
         REFERENCES users(user_id)
 );
 
-CREATE TABLE IF NOT EXISTS order_items (
+CREATE TABLE order_items (
     order_item_id INT AUTO_INCREMENT PRIMARY KEY,
     order_id INT NOT NULL,
     product_id INT NOT NULL,
@@ -73,7 +75,7 @@ CREATE TABLE IF NOT EXISTS order_items (
         REFERENCES products(product_id)
 );
 
-CREATE TABLE IF NOT EXISTS invoices (
+CREATE TABLE invoices (
     invoice_id INT AUTO_INCREMENT PRIMARY KEY,
     order_id INT NOT NULL UNIQUE,
     invoice_number VARCHAR(50) NOT NULL UNIQUE,
@@ -82,10 +84,23 @@ CREATE TABLE IF NOT EXISTS invoices (
         REFERENCES orders(order_id)
 );
 
-CREATE TABLE IF NOT EXISTS notifications (
+CREATE TABLE payments (
+    payment_id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL UNIQUE,
+    method ENUM('CASH_ON_DELIVERY', 'CARD') NOT NULL,
+    status ENUM('PENDING', 'PAID', 'FAILED') NOT NULL DEFAULT 'PENDING',
+    amount DECIMAL(10,2) NOT NULL,
+    paid_at TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (order_id)
+        REFERENCES orders(order_id)
+);
+
+CREATE TABLE notifications (
     notification_id INT AUTO_INCREMENT PRIMARY KEY,
     customer_id INT NOT NULL,
     order_id INT NOT NULL,
+    recipient_role ENUM('ADMIN', 'CUSTOMER') NOT NULL DEFAULT 'CUSTOMER',
     message VARCHAR(255) NOT NULL,
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -97,35 +112,13 @@ CREATE TABLE IF NOT EXISTS notifications (
 
 INSERT INTO categories
 (category_name, delivery_fee, minimum_order, discount_rate, tax_rate)
-SELECT 'Vegetables', 300, 2000, 5, 5
-WHERE NOT EXISTS (
-    SELECT 1 FROM categories WHERE category_name = 'Vegetables'
-);
-
-INSERT INTO categories
-(category_name, delivery_fee, minimum_order, discount_rate, tax_rate)
-SELECT 'Fruits', 350, 2500, 5, 5
-WHERE NOT EXISTS (
-    SELECT 1 FROM categories WHERE category_name = 'Fruits'
-);
-
-INSERT INTO categories
-(category_name, delivery_fee, minimum_order, discount_rate, tax_rate)
-SELECT 'Dairy', 400, 3000, 8, 8
-WHERE NOT EXISTS (
-    SELECT 1 FROM categories WHERE category_name = 'Dairy'
-);
-
-INSERT INTO categories
-(category_name, delivery_fee, minimum_order, discount_rate, tax_rate)
-SELECT 'Household Essentials', 500, 4000, 10, 10
-WHERE NOT EXISTS (
-    SELECT 1 FROM categories WHERE category_name = 'Household Essentials'
-);
+VALUES
+('Vegetables', 300, 2000, 5, 5),
+('Fruits', 350, 2500, 5, 5),
+('Dairy', 400, 3000, 8, 8),
+('Household Essentials', 500, 4000, 10, 10);
 
 INSERT INTO users
 (full_name, email, password_hash, role, nic, contact_number, delivery_address)
-SELECT 'System Administrator', 'admin@freshmart.lk', 'admin123', 'ADMIN', NULL, NULL, NULL
-WHERE NOT EXISTS (
-    SELECT 1 FROM users WHERE email = 'admin@freshmart.lk'
-);
+VALUES
+('System Administrator', 'admin@freshmart.lk', 'admin123', 'ADMIN', NULL, NULL, NULL);
