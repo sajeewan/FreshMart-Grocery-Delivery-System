@@ -173,6 +173,28 @@ public class UserRepository {
         }
     }
 
+    public List<User> findAllAdmins() {
+        String sql = """
+                SELECT user_id, full_name, email, password_hash, role,
+                       nic, contact_number, delivery_address
+                FROM users
+                WHERE role = 'ADMIN'
+                ORDER BY user_id
+                """;
+
+        List<User> admins = new ArrayList<>();
+        try (Connection connection = DBConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                admins.add(mapUser(resultSet));
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Could not load admins.", ex);
+        }
+        return admins;
+    }
+
     private boolean valueExists(String sql, String value) throws SQLException {
         try (Connection connection = DBConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {

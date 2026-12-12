@@ -24,12 +24,16 @@ public class AdminDashboard extends JFrame {
     private final ProductManagementPanel productPanel;
     private final CustomerManagementPanel customerPanel;
     private final CategoryListPanel categoryPanel;
+    private final OrderManagementPanel orderPanel;
+    private final AdminNotificationPanel notificationPanel;
 
     public AdminDashboard(User loggedInAdmin) {
         this.loggedInAdmin = loggedInAdmin;
         this.productPanel = new ProductManagementPanel(this);
         this.customerPanel = new CustomerManagementPanel(this);
         this.categoryPanel = new CategoryListPanel();
+        this.orderPanel = new OrderManagementPanel();
+        this.notificationPanel = new AdminNotificationPanel();
 
         setTitle("FreshMart - Admin Dashboard");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -45,6 +49,14 @@ public class AdminDashboard extends JFrame {
         mainPanel.add(new HeaderPanel("Admin Dashboard"), BorderLayout.NORTH);
 
         SidebarPanel sidebar = new SidebarPanel();
+        sidebar.addMenuItem("Orders", unused -> {
+            orderPanel.loadOrders();
+            cardLayout.show(cardPanel, "ORDERS");
+        });
+        sidebar.addMenuItem("Notifications", unused -> {
+            notificationPanel.loadNotifications();
+            cardLayout.show(cardPanel, "NOTIFICATIONS");
+        });
         sidebar.addMenuItem("Products", unused -> {
             productPanel.loadProducts();
             cardLayout.show(cardPanel, "PRODUCTS");
@@ -93,12 +105,15 @@ public class AdminDashboard extends JFrame {
         cardPanel.add(productPanel, "PRODUCTS");
         cardPanel.add(categoryPanel, "CATEGORIES");
         cardPanel.add(customerPanel, "CUSTOMERS");
+        cardPanel.add(orderPanel, "ORDERS");
+        cardPanel.add(notificationPanel, "NOTIFICATIONS");
         contentPanel.add(cardPanel, BorderLayout.CENTER);
 
         mainPanel.add(contentPanel, BorderLayout.CENTER);
         setContentPane(mainPanel);
 
-        cardLayout.show(cardPanel, "PRODUCTS");
+        cardLayout.show(cardPanel, "ORDERS");
+        orderPanel.loadOrders();
     }
 
     private void logout() {
