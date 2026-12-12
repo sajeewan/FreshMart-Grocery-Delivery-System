@@ -13,16 +13,21 @@ import freshmart.model.Product;
 import freshmart.model.User;
 import freshmart.patterns.builder.OrderBuilder;
 import freshmart.patterns.decorator.BillCalculator;
+import freshmart.patterns.observer.AdminNotifier;
+import freshmart.patterns.observer.CustomerNotifier;
+import freshmart.patterns.observer.OrderSubject;
+import freshmart.patterns.state.OrderState;
+import freshmart.patterns.state.OrderStateFactory;
 import freshmart.repository.OrderRepository;
 import freshmart.repository.PaymentRepository;
 import freshmart.repository.ProductRepository;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
-/**
- * Checkout flow: Builder -> Strategy/Decorator bill -> save -> simulated payment.
- */
+
 public class OrderService {
 
     private final OrderRepository orderRepository = new OrderRepository();
@@ -72,6 +77,8 @@ public class OrderService {
 
                 connection.commit();
 
+                notifyOrderPlaced(order);
+
                 PlaceOrderResult result = new PlaceOrderResult();
                 result.order = order;
                 result.payment = payment;
@@ -85,6 +92,127 @@ public class OrderService {
             }
         } catch (SQLException ex) {
             throw new IllegalStateException("Could not place order: " + ex.getMessage(), ex);
+        }
+    }
+
+    public List<DeliveryOrder> getAllOrders() {
+        try {
+            return orderRepository.findAll();
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Could not load orders.", ex);
+        }
+    }
+
+    public List<DeliveryOrder> getCustomerOrders(int customerId) {
+        try {
+            return orderRepository.findByCustomerId(customerId);
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Could not load orders.", ex);
+        }
+    }
+
+    public DeliveryOrder getOrder(int orderId) {
+        try {
+            return orderRepository.findById(orderId);
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Could not load order.", ex);
+        }
+    }
+
+    public void advanceOrderStatus(int orderId) {
+        DeliveryOrder order = getOrder(orderId);
+        if (order == null) {
+            throw new IllegalArgumentException("Order not found.");
+        }
+
+        OrderState state = OrderStateFactory.from(order.getStatus());
+        state.moveToNextStatus(order);
+
+        try {
+            orderRepository.updateStatus(orderId, order.getStatus());
+            notifyCustomerStatus(
+                    order,
+                    "Order #" + orderId + " status updated to "
+                            + order.getStatus().getDisplayName() + "."
+            );
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Could not update order status.", ex);
+        }
+    }
+
+    /**
+     * Allowed next statuses for the State pattern dropdown.
+     */
+    public List<OrderStatus> getAllowedNextStatuses(OrderStatus current) {
+        List<OrderStatus> allowed = new ArrayList<>();
+        if (current == OrderStatus.PLACED) {
+            allowed.add(OrderStatus.OUT_FOR_DELIVERY);
+            allowed.add(OrderStatus.CANCELLED);
+        } else if (current == OrderStatus.OUT_FOR_DELIVERY) {
+            allowed.add(OrderStatus.DELIVERED);
+        }
+        return allowed;
+    }
+
+    public void updateOrderStatus(int orderId, OrderStatus targetStatus) {
+        DeliveryOrder order = getOrder(orderId);
+        if (order == null) {
+            throw new IllegalArgumentException("Order not found.");
+        }
+        if (targetStatus == null) {
+            throw new IllegalArgumentException("Please select a status.");
+        }
+        if (order.getStatus() == targetStatus) {
+            throw new IllegalArgumentException("Order is already " + targetStatus.getDisplayName() + ".");
+        }
+        if (!getAllowedNextStatuses(order.getStatus()).contains(targetStatus)) {
+            throw new IllegalStateException(
+                    "Cannot change from " + order.getStatus().getDisplayName()
+                            + " to " + targetStatus.getDisplayName() + "."
+            );
+        }
+
+        if (targetStatus == OrderStatus.CANCELLED) {
+            cancelOrder(orderId);
+            return;
+        }
+
+        OrderState state = OrderStateFactory.from(order.getStatus());
+        if (targetStatus == OrderStatus.OUT_FOR_DELIVERY
+                || targetStatus == OrderStatus.DELIVERED) {
+            state.moveToNextStatus(order);
+            if (order.getStatus() != targetStatus) {
+                throw new IllegalStateException("Status change failed.");
+            }
+        }
+
+        try {
+            orderRepository.updateStatus(orderId, order.getStatus());
+            notifyCustomerStatus(
+                    order,
+                    "Order #" + orderId + " status updated to "
+                            + order.getStatus().getDisplayName() + "."
+            );
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Could not update order status.", ex);
+        }
+    }
+
+    public void cancelOrder(int orderId) {
+        DeliveryOrder order = getOrder(orderId);
+        if (order == null) {
+            throw new IllegalArgumentException("Order not found.");
+        }
+
+        OrderState state = OrderStateFactory.from(order.getStatus());
+        state.cancel(order);
+
+        try {
+            orderRepository.updateStatus(orderId, order.getStatus());
+            restoreStock(order);
+            notifyCustomerStatus(order, "Order #" + orderId + " was cancelled.");
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Could not cancel order.", ex);
         }
     }
 
@@ -124,6 +252,47 @@ public class OrderService {
                 remaining,
                 StockStatus.fromQuantity(remaining)
         );
+    }
+
+    private void restoreStock(DeliveryOrder order) throws SQLException {
+        try (Connection connection = DBConnection.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                for (OrderItem item : order.getItems()) {
+                    Product product = productRepository.findById(item.getProductId());
+                    int restored = product.getStockQuantity() + item.getQuantity();
+                    productRepository.updateStock(
+                            connection,
+                            product.getProductId(),
+                            restored,
+                            StockStatus.fromQuantity(restored)
+                    );
+                }
+                connection.commit();
+            } catch (SQLException ex) {
+                connection.rollback();
+                throw ex;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        }
+    }
+
+    private void notifyOrderPlaced(DeliveryOrder order) {
+        OrderSubject subject = new OrderSubject();
+        subject.addObserver(new CustomerNotifier());
+        subject.addObserver(new AdminNotifier());
+        subject.notifyObservers(
+                order,
+                "Order #" + order.getOrderId() + " placed. Final amount LKR "
+                        + String.format("%.2f", order.getFinalAmount()) + "."
+        );
+    }
+
+    private void notifyCustomerStatus(DeliveryOrder order, String message) {
+        OrderSubject subject = new OrderSubject();
+        subject.addObserver(new CustomerNotifier());
+        subject.notifyObservers(order, message);
     }
 
     public static class PlaceOrderResult {

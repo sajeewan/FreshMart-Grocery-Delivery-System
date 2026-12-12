@@ -12,6 +12,7 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.Window;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -25,12 +26,9 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
-/**
- * Checkout: show bill/invoice summary first, then Pay.
- * After successful pay -> short confirmation -> Shop.
- */
 public class CheckoutPanel extends JPanel {
 
     private static final String[] TIME_SLOTS = {
@@ -246,6 +244,18 @@ public class CheckoutPanel extends JPanel {
             }
 
             PaymentMethod method = (PaymentMethod) paymentBox.getSelectedItem();
+            DeliveryOrder draft = buildOrderDraft();
+            BillCalculator.BillResult bill = billCalculator.calculate(draft.getItems());
+
+            if (method == PaymentMethod.CARD) {
+                Window owner = SwingUtilities.getWindowAncestor(this);
+                CardPaymentDialog cardDialog = new CardPaymentDialog(owner, bill.finalAmount);
+                cardDialog.setVisible(true);
+                if (!cardDialog.isPaid()) {
+                    return;
+                }
+            }
+
             OrderService.PlaceOrderResult result = orderService.placeOrder(
                     customer,
                     selection,
@@ -256,10 +266,14 @@ public class CheckoutPanel extends JPanel {
 
             selection.clear();
 
+            String payNote = method == PaymentMethod.CARD
+                    ? "Paid by card (simulated)."
+                    : "Cash on Delivery confirmed.";
+
             JOptionPane.showMessageDialog(
                     this,
-                    "Payment successful.\nOrder #" + result.order.getOrderId()
-                            + "\nPaid: LKR " + String.format("%.2f", result.order.getFinalAmount()),
+                    payNote + "\nOrder #" + result.order.getOrderId()
+                            + "\nAmount: LKR " + String.format("%.2f", result.order.getFinalAmount()),
                     "Order placed",
                     JOptionPane.INFORMATION_MESSAGE
             );
