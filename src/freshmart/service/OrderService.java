@@ -7,6 +7,7 @@ import freshmart.enums.PaymentStatus;
 import freshmart.enums.StockStatus;
 import freshmart.model.BuyNowSelection;
 import freshmart.model.DeliveryOrder;
+import freshmart.model.Invoice;
 import freshmart.model.OrderItem;
 import freshmart.model.Payment;
 import freshmart.model.Product;
@@ -18,6 +19,7 @@ import freshmart.patterns.observer.CustomerNotifier;
 import freshmart.patterns.observer.OrderSubject;
 import freshmart.patterns.state.OrderState;
 import freshmart.patterns.state.OrderStateFactory;
+import freshmart.repository.InvoiceRepository;
 import freshmart.repository.OrderRepository;
 import freshmart.repository.PaymentRepository;
 import freshmart.repository.ProductRepository;
@@ -33,6 +35,7 @@ public class OrderService {
     private final OrderRepository orderRepository = new OrderRepository();
     private final ProductRepository productRepository = new ProductRepository();
     private final PaymentRepository paymentRepository = new PaymentRepository();
+    private final InvoiceRepository invoiceRepository = new InvoiceRepository();
     private final BillCalculator billCalculator = new BillCalculator();
 
     public PlaceOrderResult placeOrder(
@@ -75,6 +78,9 @@ public class OrderService {
                 orderRepository.updatePaymentStatus(connection, orderId, PaymentStatus.PAID);
                 order.setPaymentStatus(PaymentStatus.PAID);
 
+                Invoice invoice = invoiceRepository.createForOrder(connection, orderId);
+                invoice.setOrder(order);
+
                 connection.commit();
 
                 notifyOrderPlaced(order);
@@ -82,6 +88,7 @@ public class OrderService {
                 PlaceOrderResult result = new PlaceOrderResult();
                 result.order = order;
                 result.payment = payment;
+                result.invoice = invoice;
                 result.billDescription = bill.description;
                 return result;
             } catch (Exception ex) {
@@ -198,7 +205,22 @@ public class OrderService {
         }
     }
 
+    public void cancelOrderByCustomer(int orderId, int customerId) {
+        DeliveryOrder order = getOrder(orderId);
+        if (order == null) {
+            throw new IllegalArgumentException("Order not found.");
+        }
+        if (order.getCustomerId() != customerId) {
+            throw new IllegalStateException("You can only cancel your own orders.");
+        }
+        cancelOrder(orderId, true);
+    }
+
     public void cancelOrder(int orderId) {
+        cancelOrder(orderId, false);
+    }
+
+    private void cancelOrder(int orderId, boolean cancelledByCustomer) {
         DeliveryOrder order = getOrder(orderId);
         if (order == null) {
             throw new IllegalArgumentException("Order not found.");
@@ -210,7 +232,15 @@ public class OrderService {
         try {
             orderRepository.updateStatus(orderId, order.getStatus());
             restoreStock(order);
-            notifyCustomerStatus(order, "Order #" + orderId + " was cancelled.");
+
+            if (cancelledByCustomer) {
+                notifyCustomerAndAdmin(
+                        order,
+                        "Order #" + orderId + " was cancelled by the customer."
+                );
+            } else {
+                notifyCustomerStatus(order, "Order #" + orderId + " was cancelled.");
+            }
         } catch (SQLException ex) {
             throw new IllegalStateException("Could not cancel order.", ex);
         }
@@ -295,9 +325,31 @@ public class OrderService {
         subject.notifyObservers(order, message);
     }
 
+    private void notifyCustomerAndAdmin(DeliveryOrder order, String message) {
+        OrderSubject subject = new OrderSubject();
+        subject.addObserver(new CustomerNotifier());
+        subject.addObserver(new AdminNotifier());
+        subject.notifyObservers(order, message);
+    }
+
+    public Invoice getInvoiceForOrder(int orderId) {
+        try {
+            Invoice invoice = invoiceRepository.findByOrderId(orderId);
+            if (invoice == null) {
+                return null;
+            }
+            DeliveryOrder order = orderRepository.findById(orderId);
+            invoice.setOrder(order);
+            return invoice;
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Could not load invoice.", ex);
+        }
+    }
+
     public static class PlaceOrderResult {
         public DeliveryOrder order;
         public Payment payment;
+        public Invoice invoice;
         public String billDescription;
     }
 }

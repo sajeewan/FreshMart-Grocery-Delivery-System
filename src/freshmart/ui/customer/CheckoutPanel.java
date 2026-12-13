@@ -270,9 +270,14 @@ public class CheckoutPanel extends JPanel {
                     ? "Paid by card (simulated)."
                     : "Cash on Delivery confirmed.";
 
+            String invoiceNo = result.invoice != null
+                    ? result.invoice.getInvoiceNumber()
+                    : "-";
+
             JOptionPane.showMessageDialog(
                     this,
                     payNote + "\nOrder #" + result.order.getOrderId()
+                            + "\nInvoice: " + invoiceNo
                             + "\nAmount: LKR " + String.format("%.2f", result.order.getFinalAmount()),
                     "Order placed",
                     JOptionPane.INFORMATION_MESSAGE

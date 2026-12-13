@@ -2,37 +2,39 @@ package freshmart.ui.admin;
 
 import freshmart.enums.OrderStatus;
 import freshmart.model.DeliveryOrder;
+import freshmart.model.Invoice;
 import freshmart.model.OrderItem;
 import freshmart.service.OrderService;
+import freshmart.ui.common.InvoiceViewDialog;
 import freshmart.ui.common.UIConstants;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Window;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
+
 
 public class OrderManagementPanel extends JPanel {
 
     private final OrderService orderService = new OrderService();
-    private final DefaultTableModel orderTableModel;
-    private final DefaultTableModel itemTableModel;
-    private final JTable orderTable;
-    private final JTable itemTable;
+    private final DefaultTableModel tableModel;
+    private final JTable table;
     private final List<DeliveryOrder> currentOrders = new ArrayList<>();
     private final JComboBox<OrderStatus> statusBox = new JComboBox<>();
-    private final JLabel itemsHeading = new JLabel("Order items");
 
     public OrderManagementPanel() {
         setLayout(new BorderLayout(0, 15));
@@ -48,7 +50,7 @@ public class OrderManagementPanel extends JPanel {
         top.add(createStatusRow(), BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH);
 
-        orderTableModel = new DefaultTableModel(
+        tableModel = new DefaultTableModel(
                 new String[]{"Customer", "Delivery Date", "Time Slot", "Status", "Payment", "Final (LKR)"},
                 0
         ) {
@@ -58,52 +60,26 @@ public class OrderManagementPanel extends JPanel {
             }
         };
 
-        orderTable = new JTable(orderTableModel);
-        styleTable(orderTable);
-        orderTable.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                refreshStatusOptions();
-                loadSelectedItems();
-            }
-        });
-
-        itemTableModel = new DefaultTableModel(
-                new String[]{"Product", "Category", "Qty", "Unit Price (LKR)", "Line Total (LKR)"},
-                0
-        ) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
-
-        itemTable = new JTable(itemTableModel);
-        styleTable(itemTable);
-
-        itemsHeading.setFont(UIConstants.LABEL_FONT);
-        itemsHeading.setForeground(UIConstants.TEXT_COLOR);
-        itemsHeading.setBorder(new EmptyBorder(0, 0, 6, 0));
-
-        JPanel itemsPanel = new JPanel(new BorderLayout());
-        itemsPanel.setOpaque(false);
-        itemsPanel.add(itemsHeading, BorderLayout.NORTH);
-        itemsPanel.add(new JScrollPane(itemTable), BorderLayout.CENTER);
-
-        JSplitPane split = new JSplitPane(
-                JSplitPane.VERTICAL_SPLIT,
-                new JScrollPane(orderTable),
-                itemsPanel
-        );
-        split.setResizeWeight(0.55);
-        split.setBorder(null);
-        add(split, BorderLayout.CENTER);
-    }
-
-    private void styleTable(JTable table) {
+        table = new JTable(tableModel);
         table.setFont(UIConstants.INPUT_FONT);
         table.setRowHeight(28);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getTableHeader().setFont(UIConstants.LABEL_FONT);
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                refreshStatusOptions();
+            }
+        });
+        table.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    openItemsPopup();
+                }
+            }
+        });
+
+        add(new JScrollPane(table), BorderLayout.CENTER);
     }
 
     private JPanel createActionRow() {
@@ -112,7 +88,16 @@ public class OrderManagementPanel extends JPanel {
 
         JButton refreshButton = primaryButton("Refresh");
         refreshButton.addActionListener(e -> loadOrders());
+
+        JButton itemsButton = outlineButton("View Items");
+        itemsButton.addActionListener(e -> openItemsPopup());
+
+        JButton invoiceButton = outlineButton("View Invoice");
+        invoiceButton.addActionListener(e -> openInvoice());
+
         buttons.add(refreshButton);
+        buttons.add(itemsButton);
+        buttons.add(invoiceButton);
         return buttons;
     }
 
@@ -138,19 +123,17 @@ public class OrderManagementPanel extends JPanel {
     }
 
     public void loadOrders() {
-        orderTableModel.setRowCount(0);
-        itemTableModel.setRowCount(0);
+        tableModel.setRowCount(0);
         currentOrders.clear();
         statusBox.removeAllItems();
         statusBox.setEnabled(false);
-        itemsHeading.setText("Order items");
 
         try {
             List<DeliveryOrder> orders = orderService.getAllOrders();
             currentOrders.addAll(orders);
 
             for (DeliveryOrder order : orders) {
-                orderTableModel.addRow(new Object[]{
+                tableModel.addRow(new Object[]{
                     order.getCustomerName(),
                     order.getDeliveryDate(),
                     order.getTimeSlot(),
@@ -164,37 +147,10 @@ public class OrderManagementPanel extends JPanel {
         }
     }
 
-    private void loadSelectedItems() {
-        itemTableModel.setRowCount(0);
-
-        int row = orderTable.getSelectedRow();
-        if (row < 0 || row >= currentOrders.size()) {
-            itemsHeading.setText("Order items");
-            return;
-        }
-
-        DeliveryOrder order = currentOrders.get(row);
-        itemsHeading.setText(
-                "Items for " + order.getCustomerName()
-                        + " · " + order.getDeliveryDate()
-                        + " · " + order.getTimeSlot()
-        );
-
-        for (OrderItem item : order.getItems()) {
-            itemTableModel.addRow(new Object[]{
-                item.getProductName(),
-                item.getCategoryName(),
-                item.getQuantity(),
-                String.format("%.2f", item.getUnitPrice()),
-                String.format("%.2f", item.getLineTotal())
-            });
-        }
-    }
-
     private void refreshStatusOptions() {
         statusBox.removeAllItems();
 
-        int row = orderTable.getSelectedRow();
+        int row = table.getSelectedRow();
         if (row < 0 || row >= currentOrders.size()) {
             statusBox.setEnabled(false);
             return;
@@ -209,12 +165,89 @@ public class OrderManagementPanel extends JPanel {
     }
 
     private DeliveryOrder selectedOrder() {
-        int row = orderTable.getSelectedRow();
+        int row = table.getSelectedRow();
         if (row < 0 || row >= currentOrders.size()) {
             JOptionPane.showMessageDialog(this, "Select an order first.");
             return null;
         }
         return currentOrders.get(row);
+    }
+
+    private void openItemsPopup() {
+        DeliveryOrder order = selectedOrder();
+        if (order == null) {
+            return;
+        }
+
+        Window owner = SwingUtilities.getWindowAncestor(this);
+
+        DefaultTableModel itemsModel = new DefaultTableModel(
+                new String[]{"Product", "Category", "Qty", "Unit Price (LKR)", "Line Total (LKR)"},
+                0
+        ) {
+            @Override
+            public boolean isCellEditable(int r, int c) {
+                return false;
+            }
+        };
+
+        for (OrderItem item : order.getItems()) {
+            itemsModel.addRow(new Object[]{
+                item.getProductName(),
+                item.getCategoryName(),
+                item.getQuantity(),
+                String.format("%.2f", item.getUnitPrice()),
+                String.format("%.2f", item.getLineTotal())
+            });
+        }
+
+        JTable itemsTable = new JTable(itemsModel);
+        itemsTable.setFont(UIConstants.INPUT_FONT);
+        itemsTable.setRowHeight(28);
+        itemsTable.getTableHeader().setFont(UIConstants.LABEL_FONT);
+
+        JDialog dialog = new JDialog(owner, "Order items", JDialog.ModalityType.APPLICATION_MODAL);
+        dialog.setSize(620, 360);
+        dialog.setLocationRelativeTo(this);
+
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(UIConstants.WHITE_COLOR);
+        root.setBorder(new EmptyBorder(16, 16, 16, 16));
+        root.add(new JScrollPane(itemsTable), BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        actions.setOpaque(false);
+        JButton closeButton = outlineButton("Close");
+        closeButton.addActionListener(e -> dialog.dispose());
+        actions.add(closeButton);
+        root.add(actions, BorderLayout.SOUTH);
+
+        dialog.setContentPane(root);
+        dialog.setMinimumSize(new Dimension(520, 280));
+        dialog.setVisible(true);
+    }
+
+    private void openInvoice() {
+        DeliveryOrder order = selectedOrder();
+        if (order == null) {
+            return;
+        }
+        try {
+            Invoice invoice = orderService.getInvoiceForOrder(order.getOrderId());
+            if (invoice == null) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No invoice found for this order.\n(Older orders placed before invoice was added.)",
+                        "Invoice",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+                return;
+            }
+            Window owner = SwingUtilities.getWindowAncestor(this);
+            new InvoiceViewDialog(owner, invoice).setVisible(true);
+        } catch (IllegalStateException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Invoice", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private void updateStatus() {
@@ -262,6 +295,19 @@ public class OrderManagementPanel extends JPanel {
         button.setForeground(UIConstants.WHITE_COLOR);
         button.setFocusPainted(false);
         button.setBorder(new EmptyBorder(8, 14, 8, 14));
+        return button;
+    }
+
+    private JButton outlineButton(String text) {
+        JButton button = new JButton(text);
+        button.setFont(UIConstants.BUTTON_FONT);
+        button.setBackground(UIConstants.WHITE_COLOR);
+        button.setForeground(UIConstants.PRIMARY_COLOR);
+        button.setFocusPainted(false);
+        button.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UIConstants.PRIMARY_COLOR),
+                new EmptyBorder(7, 13, 7, 13)
+        ));
         return button;
     }
 }
