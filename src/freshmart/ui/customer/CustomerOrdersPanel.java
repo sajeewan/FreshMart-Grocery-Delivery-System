@@ -1,9 +1,12 @@
 package freshmart.ui.customer;
 
+import freshmart.enums.OrderStatus;
 import freshmart.model.DeliveryOrder;
+import freshmart.model.Invoice;
 import freshmart.model.OrderItem;
 import freshmart.model.User;
 import freshmart.service.OrderService;
+import freshmart.ui.common.InvoiceViewDialog;
 import freshmart.ui.common.UIConstants;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -23,9 +26,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 
-/**
- * Customer orders list. Item details open in a popup table (not a split panel).
- */
+
 public class CustomerOrdersPanel extends JPanel {
 
     private final User customer;
@@ -53,8 +54,16 @@ public class CustomerOrdersPanel extends JPanel {
         JButton viewButton = outlineButton("View Items");
         viewButton.addActionListener(e -> openItemsPopup());
 
+        JButton invoiceButton = outlineButton("View Invoice");
+        invoiceButton.addActionListener(e -> openInvoice());
+
+        JButton cancelButton = outlineButton("Cancel Order");
+        cancelButton.addActionListener(e -> cancelSelectedOrder());
+
         buttons.add(refreshButton);
         buttons.add(viewButton);
+        buttons.add(invoiceButton);
+        buttons.add(cancelButton);
         add(buttons, BorderLayout.NORTH);
 
         tableModel = new DefaultTableModel(
@@ -104,14 +113,84 @@ public class CustomerOrdersPanel extends JPanel {
         }
     }
 
-    private void openItemsPopup() {
+    private DeliveryOrder selectedOrder() {
         int row = table.getSelectedRow();
         if (row < 0 || row >= currentOrders.size()) {
             JOptionPane.showMessageDialog(this, "Select an order first.");
+            return null;
+        }
+        return currentOrders.get(row);
+    }
+
+    private void openInvoice() {
+        DeliveryOrder order = selectedOrder();
+        if (order == null) {
+            return;
+        }
+        try {
+            Invoice invoice = orderService.getInvoiceForOrder(order.getOrderId());
+            if (invoice == null) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No invoice found for this order.\n(Older orders placed before invoice was added.)",
+                        "Invoice",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+                return;
+            }
+            Window owner = SwingUtilities.getWindowAncestor(this);
+            new InvoiceViewDialog(owner, invoice).setVisible(true);
+        } catch (IllegalStateException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Invoice", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void cancelSelectedOrder() {
+        DeliveryOrder order = selectedOrder();
+        if (order == null) {
+            return;
+        }
+        if (order.getStatus() != OrderStatus.PLACED) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Only orders with status Placed can be cancelled.\n"
+                            + "Current status: " + order.getStatus().getDisplayName() + ".",
+                    "Cancel Order",
+                    JOptionPane.WARNING_MESSAGE
+            );
             return;
         }
 
-        DeliveryOrder order = currentOrders.get(row);
+        int confirm = JOptionPane.showConfirmDialog(
+                this,
+                "Cancel this order for " + order.getDeliveryDate()
+                        + " (" + order.getTimeSlot() + ")?\nStock will be restored.",
+                "Confirm cancel",
+                JOptionPane.YES_NO_OPTION
+        );
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        try {
+            orderService.cancelOrderByCustomer(order.getOrderId(), customer.getUserId());
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Order cancelled. Admin was notified.",
+                    "Cancel Order",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            loadOrders();
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Cancel Order", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void openItemsPopup() {
+        DeliveryOrder order = selectedOrder();
+        if (order == null) {
+            return;
+        }
         Window owner = SwingUtilities.getWindowAncestor(this);
 
         DefaultTableModel itemsModel = new DefaultTableModel(
