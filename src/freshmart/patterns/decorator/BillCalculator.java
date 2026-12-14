@@ -9,15 +9,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Strategy (category rates) + Decorator layers:
- * product total -> discount -> delivery fee -> tax -> final.
- *
- * Assumptions:
- * - discount only if product total > LKR 10,000
- * - delivery fee = highest category fee in the order
- * - minimum order checked against each item's category strategy
- */
 public class BillCalculator {
 
     public static final double DISCOUNT_THRESHOLD = 10000.0;
